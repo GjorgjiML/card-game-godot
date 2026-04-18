@@ -34,7 +34,7 @@ var _hover_base_y: float = 0.0
 # --- Setup ---
 
 func _ready() -> void:
-	#_setup_camera()
+	_setup_camera()
 	deal_button.pressed.connect(_on_deal_pressed)
 	end_button.pressed.connect(_on_end_turn_pressed)
 	_set_state("idle")
@@ -48,8 +48,10 @@ func _ready() -> void:
 
 func _setup_camera() -> void:
 	camera.current = true
-	# +30% camera height for a more top-down view of the mat.
-	camera.global_position = Vector3(0.0, 2.00, 1.55)
+	# Mostly top-down view, tilted ~40% toward the player seat (+Z).
+	# Pitch is ~55° down from horizontal so the mat reads top-down,
+	# while still angled enough to see the hand fan in front of the player.
+	camera.global_position = Vector3(0.0, 2.45, 1.20)
 	camera.look_at(Vector3(0.0, 0.78, 0.0), Vector3.UP)
 	camera.fov = 60.0
 	camera.near = 0.02
