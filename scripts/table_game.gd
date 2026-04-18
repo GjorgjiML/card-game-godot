@@ -21,13 +21,13 @@ const MAX_SPECIALS_PER_TURN := 3
 @onready var end_button: Button = $UILayer/ButtonRow/EndTurnButton
 
 var _deck: Array = []           # Array of {rank:int, suit:int}
-var _hand: Array[Node3D] = []
-var _played_cards: Array[Node3D] = []   # in play order
-var _selected: Node3D = null
+var _hand: Array = []           # Card3D instances (untyped to avoid strict issues)
+var _played_cards: Array = []   # Card3D instances in play order
+var _selected: Node = null
 var _selected_base_y: float = 0.0
 var _state: String = "idle"
 var _turn_score: int = 0
-var _hover: Node3D = null
+var _hover: Node = null
 var _hover_base_y: float = 0.0
 
 
@@ -124,7 +124,7 @@ func _on_deal_pressed() -> void:
 	_build_and_shuffle_deck()
 	for _i in HAND_SIZE:
 		var d = _deck.pop_back()
-		var card: Node3D = CARD_SCENE.instantiate()
+		var card := CARD_SCENE.instantiate()
 		player_hand.add_child(card)
 		card.set_card(int(d.rank), int(d.suit))
 		card.set_face_up(true)
@@ -157,12 +157,12 @@ func _clear_table() -> void:
 
 
 func _layout_hand() -> void:
-	var n := _hand.size()
+	var n: int = _hand.size()
 	if n == 0:
 		return
 	for i in n:
-		var c := _hand[i]
-		var t := float(i) - float(n - 1) * 0.5
+		var c: Node3D = _hand[i]
+		var t: float = float(i) - float(n - 1) * 0.5
 		c.position = Vector3(0.13 * t, 0.015, 0.04 + abs(t) * 0.012)
 		c.rotation = Vector3(deg_to_rad(-45.0), deg_to_rad(8.0 * t), deg_to_rad(3.0 * t))
 
@@ -180,7 +180,7 @@ func _process(_delta: float) -> void:
 	if _state != "playing":
 		_set_hover(null)
 		return
-	var c := _ray_pick_card(get_viewport().get_mouse_position())
+	var c: Node = _ray_pick_card(get_viewport().get_mouse_position())
 	if c != null and c.get_parent() == player_hand and c != _selected:
 		_set_hover(c)
 	else:
@@ -188,16 +188,16 @@ func _process(_delta: float) -> void:
 
 
 func _handle_click(screen_pos: Vector2) -> void:
-	var card := _ray_pick_card(screen_pos)
+	var card: Node = _ray_pick_card(screen_pos)
 	if card != null and card.get_parent() == player_hand:
 		_select_card(card)
 		return
-	var slot_idx := _ray_pick_slot(screen_pos)
+	var slot_idx: int = _ray_pick_slot(screen_pos)
 	if slot_idx >= 0 and _selected != null:
 		_play_to_slot(_selected, slot_idx)
 
 
-func _select_card(card: Node3D) -> void:
+func _select_card(card: Node) -> void:
 	if _selected == card:
 		return
 	if _selected != null and is_instance_valid(_selected):
@@ -210,7 +210,7 @@ func _select_card(card: Node3D) -> void:
 	tw.tween_property(card, "position:y", _selected_base_y + 0.07, 0.14)
 
 
-func _set_hover(card: Node3D) -> void:
+func _set_hover(card: Node) -> void:
 	if _hover == card:
 		return
 	if _hover != null and is_instance_valid(_hover) and _hover != _selected:
@@ -224,7 +224,7 @@ func _set_hover(card: Node3D) -> void:
 	tw.tween_property(card, "position:y", _hover_base_y + 0.035, 0.10)
 
 
-func _play_to_slot(card: Node3D, slot_idx: int) -> void:
+func _play_to_slot(card: Node, slot_idx: int) -> void:
 	# Slot already used?
 	for c in _played_cards:
 		if c.get_meta("slot", -1) == slot_idx:
@@ -260,12 +260,12 @@ func _play_to_slot(card: Node3D, slot_idx: int) -> void:
 
 # --- Scoring ---
 
-func _score_card(card: Node3D) -> void:
+func _score_card(card: Node) -> void:
 	var v: int = card.point_value()
-	var bonus := 0
-	var idx := _played_cards.size() - 1
+	var bonus: int = 0
+	var idx: int = _played_cards.size() - 1
 	if idx > 0:
-		var prev: Node3D = _played_cards[idx - 1]
+		var prev: Node = _played_cards[idx - 1]
 		# Same-suit consecutive: extra suit-value bonus on this card.
 		if prev.suit == card.suit:
 			bonus = card.suit_value()
@@ -281,12 +281,12 @@ func _count_specials_played() -> int:
 
 
 func _update_status() -> void:
-	var n := _played_cards.size()
-	var specials := _count_specials_played()
-	var last_info := ""
+	var n: int = _played_cards.size()
+	var specials: int = _count_specials_played()
+	var last_info: String = ""
 	if n > 0:
-		var last: Node3D = _played_cards[n - 1]
-		var ability := last.ability_name()
+		var last: Node = _played_cards[n - 1]
+		var ability: String = last.ability_name()
 		if ability != "":
 			last_info = "   Last: %s" % ability
 	status_label.text = "Cards: %d/%d   Specials: %d/%d   Score: %d%s" % [
@@ -296,7 +296,7 @@ func _update_status() -> void:
 
 # --- Picking ---
 
-func _ray_pick_card(screen_pos: Vector2) -> Node3D:
+func _ray_pick_card(screen_pos: Vector2) -> Node:
 	var w3 := get_world_3d()
 	if w3 == null:
 		return null
@@ -308,7 +308,7 @@ func _ray_pick_card(screen_pos: Vector2) -> Node3D:
 	var hit := space.intersect_ray(q)
 	if hit.is_empty():
 		return null
-	return hit.get("collider") as Node3D
+	return hit.get("collider") as Node
 
 
 ## Project the mouse ray to the mat plane and return the index of the closest
@@ -318,18 +318,19 @@ func _ray_pick_slot(screen_pos: Vector2) -> int:
 	var dir := camera.project_ray_normal(screen_pos)
 	if absf(dir.y) < 0.0001:
 		return -1
-	var plane_y := slots[0].global_position.y
-	var t := (plane_y - origin.y) / dir.y
+	var first_slot: Marker3D = slots[0]
+	var plane_y: float = first_slot.global_position.y
+	var t: float = (plane_y - origin.y) / dir.y
 	if t < 0.0:
 		return -1
 	var hit_point: Vector3 = origin + dir * t
-	var hit2 := Vector2(hit_point.x, hit_point.z)
-	var best := -1
-	var best_d := 0.27   # max click radius around a slot center
+	var hit2: Vector2 = Vector2(hit_point.x, hit_point.z)
+	var best: int = -1
+	var best_d: float = 0.27   # max click radius around a slot center
 	for i in slots.size():
 		var s: Marker3D = slots[i]
-		var sp := Vector2(s.global_position.x, s.global_position.z)
-		var d := hit2.distance_to(sp)
+		var sp: Vector2 = Vector2(s.global_position.x, s.global_position.z)
+		var d: float = hit2.distance_to(sp)
 		if d < best_d:
 			best_d = d
 			best = i
