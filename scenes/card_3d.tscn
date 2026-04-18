@@ -38,7 +38,8 @@ surface_material_override/0 = SubResource("Mat_back")
 
 [node name="Label3D" type="Label3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 0.013, 0)
-text = "1"
+pixel_size = 0.0028
+text = "A♣"
 font_size = 56
 outline_size = 14
 modulate = Color(0.08, 0.08, 0.18, 1)

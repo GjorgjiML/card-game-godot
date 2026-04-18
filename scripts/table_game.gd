@@ -1,297 +1,300 @@
 extends Node3D
 
 const CARD_SCENE := preload("res://scenes/card_3d.tscn")
-const CARD_SPACING := 0.18
-const CARD_LIFT := 0.0015
+const HAND_SIZE := 5
+const MAX_SLOTS := 3
+const MAX_SPECIALS_PER_TURN := 3
 
 @onready var camera: Camera3D = $Camera3D
 @onready var player_hand: Node3D = $PlayerHand
-@onready var dealer_hand: Node3D = $DealerHand
-@onready var deck_visual: Node3D = $Deck
-@onready var discard: Node3D = $Discard
+@onready var played: Node3D = $Played
 
-@onready var deck_marker: Marker3D = $Table/DeckMarker
-@onready var player_slot: Marker3D = $Table/PlayerSlot
-@onready var dealer_slot: Marker3D = $Table/DealerSlot
+@onready var slots: Array = [
+	$Mat/Slot1,
+	$Mat/Slot2,
+	$Mat/Slot3,
+]
 
 @onready var hint_label: Label = $UILayer/HintLabel
 @onready var status_label: Label = $UILayer/StatusLabel
-@onready var hit_button: Button = $UILayer/ButtonRow/HitButton
-@onready var stand_button: Button = $UILayer/ButtonRow/StandButton
 @onready var deal_button: Button = $UILayer/ButtonRow/DealButton
+@onready var end_button: Button = $UILayer/ButtonRow/EndTurnButton
 
-var _deck: Array[int] = []
-var _player_cards: Array = []
-var _dealer_cards: Array = []
+var _deck: Array = []           # Array of {rank:int, suit:int}
+var _hand: Array[Node3D] = []
+var _played_cards: Array[Node3D] = []   # in play order
+var _selected: Node3D = null
+var _selected_base_y: float = 0.0
 var _state: String = "idle"
-var _hover_card: Node3D = null
+var _turn_score: int = 0
+var _hover: Node3D = null
 var _hover_base_y: float = 0.0
 
 
+# --- Setup ---
+
 func _ready() -> void:
 	_setup_camera()
-	_build_deck_visual()
-	hit_button.pressed.connect(_on_hit_pressed)
-	stand_button.pressed.connect(_on_stand_pressed)
 	deal_button.pressed.connect(_on_deal_pressed)
+	end_button.pressed.connect(_on_end_turn_pressed)
 	_set_state("idle")
-	hint_label.text = "Blackjack — beat the dealer without going over 21. Aces = 11 or 1, J/Q/K = 10. Hover your cards to lift them; press Deal to start."
-	status_label.text = "Press Deal to start a hand."
+	hint_label.text = (
+		"Click a card in your hand, then click a slot on the mat. "
+		+ "Up to 3 cards per turn (max 3 specials). Same suit twice in a row = +suit bonus. "
+		+ "Suit values: ♠=4 ♦=3 ♥=2 ♣=1.   A 7 will never come right after a 6."
+	)
+	status_label.text = "Press Deal to draw your hand."
 
 
 func _setup_camera() -> void:
 	camera.current = true
-	# Seated POV — eye height above the player edge of the table.
-	camera.global_position = Vector3(0.0, 1.30, 1.05)
-	camera.look_at(Vector3(0.0, 0.78, -0.10), Vector3.UP)
-	camera.fov = 56.0
-	camera.near = 0.05
-
-
-func _build_deck_visual() -> void:
-	# A small stack of red-backed cards next to the dealer.
-	var box_mesh := BoxMesh.new()
-	box_mesh.size = Vector3(0.24, 0.018, 0.34)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.62, 0.07, 0.08)
-	mat.roughness = 0.55
-	for i in 8:
-		var m := MeshInstance3D.new()
-		m.mesh = box_mesh
-		m.material_override = mat
-		deck_visual.add_child(m)
-		m.global_position = deck_marker.global_position + Vector3(0, i * 0.019, 0)
+	camera.global_position = Vector3(0.0, 1.50, 1.55)
+	camera.look_at(Vector3(0.0, 0.78, 0.0), Vector3.UP)
+	camera.fov = 60.0
+	camera.near = 0.02
 
 
 func _set_state(s: String) -> void:
 	_state = s
 	match s:
 		"idle":
-			hit_button.disabled = true
-			stand_button.disabled = true
 			deal_button.disabled = false
 			deal_button.text = "Deal"
-		"dealing":
-			hit_button.disabled = true
-			stand_button.disabled = true
+			end_button.disabled = true
+		"playing":
 			deal_button.disabled = true
-		"player":
-			hit_button.disabled = false
-			stand_button.disabled = false
-			deal_button.disabled = true
-		"dealer":
-			hit_button.disabled = true
-			stand_button.disabled = true
-			deal_button.disabled = true
+			end_button.disabled = false
 		"ended":
-			hit_button.disabled = true
-			stand_button.disabled = true
 			deal_button.disabled = false
 			deal_button.text = "New Hand"
+			end_button.disabled = true
 
 
-# --- Deck ---
+# --- Deck building ---
 
-func _build_deck() -> void:
+func _build_and_shuffle_deck() -> void:
 	_deck.clear()
-	# 4 suits × ranks 1..13 (A,2..10,J,Q,K)
 	for r in range(1, 14):
-		for _suit in 4:
-			_deck.append(r)
+		for s in 4:
+			_deck.append({"rank": r, "suit": s})
 	_deck.shuffle()
+	_enforce_no_six_then_seven()
+
+
+## Guarantees: nowhere in the deck is a 6 immediately followed by a 7.
+## After the initial shuffle, repeatedly find any (6, 7) adjacent pair and
+## swap the offending 7 with a later non-7 card. A handful of passes is more
+## than enough for a 52-card deck (worst case ~16 violations).
+func _enforce_no_six_then_seven() -> void:
+	var max_passes := 12
+	for _p in max_passes:
+		var swapped := false
+		var i := 0
+		while i < _deck.size() - 1:
+			if _deck[i].rank == 6 and _deck[i + 1].rank == 7:
+				var found := false
+				for j in range(i + 2, _deck.size()):
+					if _deck[j].rank != 7:
+						var tmp = _deck[i + 1]
+						_deck[i + 1] = _deck[j]
+						_deck[j] = tmp
+						found = true
+						swapped = true
+						break
+				if not found:
+					# Try earlier in the deck (pre-i) as a fallback.
+					for j in range(0, i):
+						if _deck[j].rank != 7 and (j == 0 or _deck[j - 1].rank != 6):
+							var tmp = _deck[i + 1]
+							_deck[i + 1] = _deck[j]
+							_deck[j] = tmp
+							swapped = true
+							break
+			i += 1
+		if not swapped:
+			return
 
 
 # --- Round flow ---
 
 func _on_deal_pressed() -> void:
-	if _state == "player" or _state == "dealing" or _state == "dealer":
+	if _state == "playing":
 		return
-	_set_state("dealing")
-	_clear_hands()
-	_build_deck()
-
-	await _deal_card(_player_cards, player_hand, player_slot, true)
-	await _deal_card(_dealer_cards, dealer_hand, dealer_slot, true)
-	await _deal_card(_player_cards, player_hand, player_slot, true)
-	await _deal_card(_dealer_cards, dealer_hand, dealer_slot, false)
-
-	var p := _hand_total(_player_cards)
-	if p == 21:
-		_reveal_dealer()
-		var d := _hand_total(_dealer_cards)
-		if d == 21:
-			_end_round("Push — both have blackjack (21).")
-		else:
-			_end_round("Blackjack! You win with 21.")
-		return
-	_set_state("player")
+	_clear_table()
+	_build_and_shuffle_deck()
+	for _i in HAND_SIZE:
+		var d = _deck.pop_back()
+		var card: Node3D = CARD_SCENE.instantiate()
+		player_hand.add_child(card)
+		card.set_card(int(d.rank), int(d.suit))
+		card.set_face_up(true)
+		_hand.append(card)
+	_layout_hand()
+	_turn_score = 0
+	_set_state("playing")
 	_update_status()
 
 
-func _on_hit_pressed() -> void:
-	if _state != "player":
+func _on_end_turn_pressed() -> void:
+	if _state != "playing":
 		return
-	_set_state("dealing")
-	await _deal_card(_player_cards, player_hand, player_slot, true)
-	var t := _hand_total(_player_cards)
-	if t > 21:
-		_reveal_dealer()
-		_end_round("Bust! You went over with %d. Dealer wins." % t)
-	elif t == 21:
-		await _dealer_play()
-	else:
-		_set_state("player")
-		_update_status()
-
-
-func _on_stand_pressed() -> void:
-	if _state != "player":
-		return
-	await _dealer_play()
-
-
-func _dealer_play() -> void:
-	_set_state("dealer")
-	_reveal_dealer()
-	_update_status()
-	while _hand_total(_dealer_cards) < 17:
-		await get_tree().create_timer(0.6).timeout
-		await _deal_card(_dealer_cards, dealer_hand, dealer_slot, true)
-		_update_status()
-	var p := _hand_total(_player_cards)
-	var d := _hand_total(_dealer_cards)
-	var msg := "You: %d   Dealer: %d. " % [p, d]
-	if d > 21:
-		msg += "Dealer busts — you win!"
-	elif p > d:
-		msg += "You win!"
-	elif p < d:
-		msg += "Dealer wins."
-	else:
-		msg += "Push."
-	_end_round(msg)
-
-
-func _end_round(msg: String) -> void:
-	status_label.text = msg
 	_set_state("ended")
+	if _played_cards.is_empty():
+		status_label.text = "Turn ended. No cards played — score 0. Press 'New Hand' to deal."
+	else:
+		status_label.text = "Turn ended. Score: %d. Press 'New Hand' to deal." % _turn_score
 
 
-# --- Helpers ---
-
-func _clear_hands() -> void:
+func _clear_table() -> void:
 	for c in player_hand.get_children():
 		c.queue_free()
-	for c in dealer_hand.get_children():
+	for c in played.get_children():
 		c.queue_free()
-	for c in discard.get_children():
-		c.queue_free()
-	_player_cards.clear()
-	_dealer_cards.clear()
-	_hover_card = null
+	_hand.clear()
+	_played_cards.clear()
+	_selected = null
+	_hover = null
 
 
-func _deal_card(arr: Array, hand_node: Node3D, slot: Marker3D, face_up: bool) -> void:
-	if _deck.is_empty():
-		_build_deck()
-	var rank: int = _deck.pop_back()
-	var card: Node3D = CARD_SCENE.instantiate()
-	hand_node.add_child(card)
-	card.set_rank(rank)
-	card.set_face_up(face_up)
-	arr.append(card)
-
-	var idx := arr.size() - 1
-	var start := deck_marker.global_position + Vector3(0, 0.18 + idx * 0.005, 0)
-	var target := slot.global_position + Vector3((idx - 1) * CARD_SPACING, 0.005 + idx * CARD_LIFT, 0)
-
-	card.global_position = start
-	card.rotation = Vector3(0, deg_to_rad(-25.0), 0)
-
-	var tw := create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(card, "global_position", target, 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(card, "rotation", Vector3.ZERO, 0.36)
-	await tw.finished
-	await get_tree().create_timer(0.06).timeout
+func _layout_hand() -> void:
+	var n := _hand.size()
+	if n == 0:
+		return
+	for i in n:
+		var c := _hand[i]
+		var t := float(i) - float(n - 1) * 0.5
+		c.position = Vector3(0.13 * t, 0.015, 0.04 + abs(t) * 0.012)
+		c.rotation = Vector3(deg_to_rad(-45.0), deg_to_rad(8.0 * t), deg_to_rad(3.0 * t))
 
 
-func _card_value(rank: int) -> int:
-	if rank == 1:
-		return 11
-	if rank >= 10:
-		return 10
-	return rank
+# --- Click handling ---
 
+func _unhandled_input(event: InputEvent) -> void:
+	if _state != "playing":
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_handle_click(get_viewport().get_mouse_position())
 
-func _hand_total(arr: Array) -> int:
-	var total := 0
-	var aces := 0
-	for c in arr:
-		var r: int = c.rank
-		total += _card_value(r)
-		if r == 1:
-			aces += 1
-	while total > 21 and aces > 0:
-		total -= 10
-		aces -= 1
-	return total
-
-
-func _visible_dealer_total() -> int:
-	var visible: Array = []
-	for c in _dealer_cards:
-		if c.face_up:
-			visible.append(c)
-	return _hand_total(visible)
-
-
-func _reveal_dealer() -> void:
-	for c in _dealer_cards:
-		c.set_face_up(true)
-
-
-func _update_status() -> void:
-	var p := _hand_total(_player_cards)
-	if _state == "player":
-		var dv := _visible_dealer_total()
-		status_label.text = "Your hand: %d   Dealer shows: %d" % [p, dv]
-	else:
-		var d := _hand_total(_dealer_cards)
-		status_label.text = "Your hand: %d   Dealer: %d" % [p, d]
-
-
-# --- Card hover (interaction with cards in hand) ---
 
 func _process(_delta: float) -> void:
-	if _state != "player":
-		_clear_hover()
+	if _state != "playing":
+		_set_hover(null)
 		return
 	var c := _ray_pick_card(get_viewport().get_mouse_position())
-	if c != null and c.get_parent() == player_hand:
+	if c != null and c.get_parent() == player_hand and c != _selected:
 		_set_hover(c)
 	else:
-		_clear_hover()
+		_set_hover(null)
+
+
+func _handle_click(screen_pos: Vector2) -> void:
+	var card := _ray_pick_card(screen_pos)
+	if card != null and card.get_parent() == player_hand:
+		_select_card(card)
+		return
+	var slot_idx := _ray_pick_slot(screen_pos)
+	if slot_idx >= 0 and _selected != null:
+		_play_to_slot(_selected, slot_idx)
+
+
+func _select_card(card: Node3D) -> void:
+	if _selected == card:
+		return
+	if _selected != null and is_instance_valid(_selected):
+		_selected.position.y = _selected_base_y
+	if _hover == card:
+		_set_hover(null)
+	_selected = card
+	_selected_base_y = card.position.y
+	var tw := create_tween()
+	tw.tween_property(card, "position:y", _selected_base_y + 0.07, 0.14)
 
 
 func _set_hover(card: Node3D) -> void:
-	if _hover_card == card:
+	if _hover == card:
 		return
-	_clear_hover()
-	_hover_card = card
+	if _hover != null and is_instance_valid(_hover) and _hover != _selected:
+		var tw0 := create_tween()
+		tw0.tween_property(_hover, "position:y", _hover_base_y, 0.10)
+	_hover = card
+	if card == null:
+		return
 	_hover_base_y = card.position.y
 	var tw := create_tween()
-	tw.tween_property(card, "position:y", _hover_base_y + 0.05, 0.12)
+	tw.tween_property(card, "position:y", _hover_base_y + 0.035, 0.10)
 
 
-func _clear_hover() -> void:
-	if _hover_card == null:
+func _play_to_slot(card: Node3D, slot_idx: int) -> void:
+	# Slot already used?
+	for c in _played_cards:
+		if c.get_meta("slot", -1) == slot_idx:
+			return
+	# Slot cap.
+	if _played_cards.size() >= MAX_SLOTS:
 		return
-	if is_instance_valid(_hover_card):
-		var tw := create_tween()
-		tw.tween_property(_hover_card, "position:y", _hover_base_y, 0.12)
-	_hover_card = null
+	# Special-card cap.
+	if card.is_special() and _count_specials_played() >= MAX_SPECIALS_PER_TURN:
+		status_label.text = "You can play at most %d special cards per turn." % MAX_SPECIALS_PER_TURN
+		return
 
+	_selected = null
+	_hand.erase(card)
+	card.set_meta("slot", slot_idx)
+	card.set_meta("play_order", _played_cards.size())
+	_played_cards.append(card)
+
+	var slot: Marker3D = slots[slot_idx]
+	var target: Vector3 = slot.global_position
+
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(card, "global_position", target, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "rotation", Vector3.ZERO, 0.32)
+	await tw.finished
+
+	card.reparent(played)
+	_layout_hand()
+	_score_card(card)
+	_update_status()
+
+
+# --- Scoring ---
+
+func _score_card(card: Node3D) -> void:
+	var v: int = card.point_value()
+	var bonus := 0
+	var idx := _played_cards.size() - 1
+	if idx > 0:
+		var prev: Node3D = _played_cards[idx - 1]
+		# Same-suit consecutive: extra suit-value bonus on this card.
+		if prev.suit == card.suit:
+			bonus = card.suit_value()
+	_turn_score += v + bonus
+
+
+func _count_specials_played() -> int:
+	var n := 0
+	for c in _played_cards:
+		if c.is_special():
+			n += 1
+	return n
+
+
+func _update_status() -> void:
+	var n := _played_cards.size()
+	var specials := _count_specials_played()
+	var last_info := ""
+	if n > 0:
+		var last: Node3D = _played_cards[n - 1]
+		var ability := last.ability_name()
+		if ability != "":
+			last_info = "   Last: %s" % ability
+	status_label.text = "Cards: %d/%d   Specials: %d/%d   Score: %d%s" % [
+		n, MAX_SLOTS, specials, MAX_SPECIALS_PER_TURN, _turn_score, last_info,
+	]
+
+
+# --- Picking ---
 
 func _ray_pick_card(screen_pos: Vector2) -> Node3D:
 	var w3 := get_world_3d()
@@ -308,7 +311,32 @@ func _ray_pick_card(screen_pos: Vector2) -> Node3D:
 	return hit.get("collider") as Node3D
 
 
+## Project the mouse ray to the mat plane and return the index of the closest
+## slot within range, or -1.
+func _ray_pick_slot(screen_pos: Vector2) -> int:
+	var origin := camera.project_ray_origin(screen_pos)
+	var dir := camera.project_ray_normal(screen_pos)
+	if absf(dir.y) < 0.0001:
+		return -1
+	var plane_y := slots[0].global_position.y
+	var t := (plane_y - origin.y) / dir.y
+	if t < 0.0:
+		return -1
+	var hit_point: Vector3 = origin + dir * t
+	var hit2 := Vector2(hit_point.x, hit_point.z)
+	var best := -1
+	var best_d := 0.27   # max click radius around a slot center
+	for i in slots.size():
+		var s: Marker3D = slots[i]
+		var sp := Vector2(s.global_position.x, s.global_position.z)
+		var d := hit2.distance_to(sp)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
-		if _state == "ended" or _state == "idle":
+		if _state != "playing":
 			_on_deal_pressed()
