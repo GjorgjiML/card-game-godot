@@ -59,7 +59,9 @@ light_energy = 0.55
 omni_range = 7.0
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=441051284]
+transform = Transform3D(0.998467, 0.054927155, -0.0068451245, -0.020226998, 0.47717643, 0.87857485, 0.051523935, -0.87708926, 0.47755584, 0.066205025, 1.9002426, 0.8985034)
 current = true
+fov = 66.57511
 
 [node name="Floor" type="StaticBody3D" parent="." unique_id=1872870458]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.075, 0)
@@ -99,17 +101,18 @@ shape = SubResource("Shape_table")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.785, 0)
 
 [node name="MatPlane" type="MeshInstance3D" parent="Mat" unique_id=319325847]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03397286, 0, 0)
 mesh = SubResource("Mesh_mat")
 surface_material_override/0 = SubResource("Mat_mat")
 
 [node name="Slot1" type="Marker3D" parent="Mat" unique_id=1873822282]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.323, 0.005, -0.566)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.47031415, 0.004999995, -0.566)
 
 [node name="Slot2" type="Marker3D" parent="Mat" unique_id=1010722054]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.122, 0.005, 0.036)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.011926629, 0.004999995, 0.036)
 
 [node name="Slot3" type="Marker3D" parent="Mat" unique_id=452331894]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.447, 0.005, 0.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.49919757, 0.004999995, 0.6)
 
 [node name="PlayerHand" type="Node3D" parent="." unique_id=26587017]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0.95)

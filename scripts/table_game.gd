@@ -34,7 +34,7 @@ var _hover_base_y: float = 0.0
 # --- Setup ---
 
 func _ready() -> void:
-	_setup_camera()
+	#_setup_camera()
 	deal_button.pressed.connect(_on_deal_pressed)
 	end_button.pressed.connect(_on_end_turn_pressed)
 	_set_state("idle")
@@ -48,7 +48,8 @@ func _ready() -> void:
 
 func _setup_camera() -> void:
 	camera.current = true
-	camera.global_position = Vector3(0.0, 1.50, 1.55)
+	# +30% camera height for a more top-down view of the mat.
+	camera.global_position = Vector3(0.0, 2.00, 1.55)
 	camera.look_at(Vector3(0.0, 0.78, 0.0), Vector3.UP)
 	camera.fov = 60.0
 	camera.near = 0.02
