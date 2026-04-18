@@ -166,8 +166,15 @@ func _layout_hand() -> void:
 	for i in n:
 		var c: Node3D = _hand[i]
 		var t: float = float(i) - float(n - 1) * 0.5
-		c.position = Vector3(0.13 * t, 0.015, 0.04 + abs(t) * 0.012)
-		c.rotation = Vector3(deg_to_rad(-45.0), deg_to_rad(8.0 * t), deg_to_rad(3.0 * t))
+		# Cards stand up nearly vertical and tip back toward the player (+Z),
+		# so the face is visible only to YOU and hidden from the opponent.
+		# Slight Y-yaw + Z-roll fan, and outer cards inch forward for the fan curve.
+		c.position = Vector3(0.115 * t, 0.0, abs(t) * 0.006)
+		c.rotation = Vector3(
+			deg_to_rad(70.0),         # tilt back toward player
+			deg_to_rad(7.0 * t),      # yaw spread
+			deg_to_rad(6.0 * t),      # fan roll
+		)
 
 
 # --- Click handling ---
