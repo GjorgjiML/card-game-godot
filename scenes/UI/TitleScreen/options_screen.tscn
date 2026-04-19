@@ -1,0 +1,107 @@
+[gd_scene format=3 uid="uid://d07os7ve1cpsp"]
+
+[ext_resource type="Script" uid="uid://bcdhxndcuxuoy" path="res://scripts/UI/TitleScreen/options_screen.gd" id="1_w15uh"]
+[ext_resource type="Texture2D" uid="uid://cjnvv6xtpencx" path="res://assets/table_mat.png" id="2_irb5q"]
+
+[sub_resource type="LabelSettings" id="LabelSettings_6l5oa"]
+font_size = 48
+
+[node name="OptionsScreen" type="Control" unique_id=285337423]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_w15uh")
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=1863322509]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.24576879, 0.24576879, 0.24576879, 1)
+
+[node name="ExitButton" type="Button" parent="." unique_id=1323079702]
+layout_mode = 1
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 44.0
+offset_bottom = 52.0
+text = "X"
+
+[node name="MarginContainer" type="MarginContainer" parent="." unique_id=1222049421]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 50
+theme_override_constants/margin_top = 50
+theme_override_constants/margin_right = 50
+theme_override_constants/margin_bottom = 50
+
+[node name="HBoxContainer" type="HBoxContainer" parent="MarginContainer" unique_id=271190711]
+layout_mode = 2
+theme_override_constants/separation = 50
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer/HBoxContainer" unique_id=1256204548]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 20
+
+[node name="MusicButtonContainer" type="VBoxContainer" parent="MarginContainer/HBoxContainer/VBoxContainer" unique_id=1904651378]
+layout_mode = 2
+
+[node name="MusicLabel" type="Label" parent="MarginContainer/HBoxContainer/VBoxContainer/MusicButtonContainer" unique_id=1530253648]
+layout_mode = 2
+text = "Music"
+label_settings = SubResource("LabelSettings_6l5oa")
+
+[node name="MusicHSlider" type="HSlider" parent="MarginContainer/HBoxContainer/VBoxContainer/MusicButtonContainer" unique_id=172582484]
+layout_mode = 2
+max_value = 1.0
+step = 0.01
+value = 0.5
+
+[node name="SFXButtonContainer" type="VBoxContainer" parent="MarginContainer/HBoxContainer/VBoxContainer" unique_id=620389159]
+layout_mode = 2
+
+[node name="SFXLabel" type="Label" parent="MarginContainer/HBoxContainer/VBoxContainer/SFXButtonContainer" unique_id=1573319589]
+layout_mode = 2
+text = "SFX"
+label_settings = SubResource("LabelSettings_6l5oa")
+
+[node name="SFXHSlider" type="HSlider" parent="MarginContainer/HBoxContainer/VBoxContainer/SFXButtonContainer" unique_id=2042096993]
+layout_mode = 2
+max_value = 1.0
+step = 0.01
+value = 0.5
+
+[node name="FullScreenButtonContainer" type="HBoxContainer" parent="MarginContainer/HBoxContainer/VBoxContainer" unique_id=298282710]
+layout_mode = 2
+
+[node name="FullScreenLabel" type="Label" parent="MarginContainer/HBoxContainer/VBoxContainer/FullScreenButtonContainer" unique_id=1420305781]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Full Screen"
+label_settings = SubResource("LabelSettings_6l5oa")
+
+[node name="FullScreenCheckBox" type="CheckBox" parent="MarginContainer/HBoxContainer/VBoxContainer/FullScreenButtonContainer" unique_id=1637107394]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 2
+theme_override_constants/icon_max_width = 50
+expand_icon = true
+
+[node name="TextureRect" type="TextureRect" parent="MarginContainer/HBoxContainer" unique_id=1327911903]
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+texture = ExtResource("2_irb5q")
+stretch_mode = 5
+
+[connection signal="pressed" from="ExitButton" to="." method="_on_exit_button_pressed"]
+[connection signal="toggled" from="MarginContainer/HBoxContainer/VBoxContainer/FullScreenButtonContainer/FullScreenCheckBox" to="." method="_on_full_screen_check_box_toggled"]
