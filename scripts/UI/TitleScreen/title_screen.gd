@@ -10,5 +10,5 @@ func _on_exit_button_pressed() -> void:
 
 
 func _on_options_button_pressed() -> void:
-	var settings_menu :Node = preload("res://scenes/UI/TitleScreen/options_screen.tscn").instantiate()
+	var settings_menu :Node = preload("res://scenes/UI/OptionsScreen/options_screen.tscn").instantiate()
 	add_child(settings_menu)
