@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://d07os7ve1cpsp"]
 
-[ext_resource type="Script" uid="uid://bcdhxndcuxuoy" path="res://scripts/UI/TitleScreen/options_screen.gd" id="1_w15uh"]
+[ext_resource type="Script" uid="uid://bcdhxndcuxuoy" path="res://scripts/UI/OptionsScreen/options_screen.gd" id="1_w15uh"]
 [ext_resource type="Texture2D" uid="uid://cjnvv6xtpencx" path="res://assets/table_mat.png" id="2_irb5q"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_6l5oa"]
