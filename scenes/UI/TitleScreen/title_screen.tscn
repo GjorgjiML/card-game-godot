@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cap38wwmq68sf" path="res://scripts/UI/TitleScreen/title_screen.gd" id="1_om0pt"]
 [ext_resource type="Texture2D" uid="uid://hcckdylfuqka" path="res://icon.svg" id="2_myi4k"]
+[ext_resource type="AudioStream" uid="uid://cj1qk802bgra4" path="res://assets/Audio/Music/House_Against_the_Cards.mp3" id="3_myi4k"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_sa3yf"]
 font_size = 69
@@ -93,6 +94,12 @@ layout_mode = 2
 size_flags_horizontal = 8
 size_flags_vertical = 8
 text = "Exit"
+
+[node name="TitleScreenStreamPlayer" type="AudioStreamPlayer" parent="." unique_id=1466423175]
+stream = ExtResource("3_myi4k")
+autoplay = true
+bus = &"Music"
+parameters/looping = true
 
 [connection signal="pressed" from="MarginContainer/VBoxContainer/HBoxContainer/VBoxContainer/StartButton" to="." method="_on_start_button_pressed"]
 [connection signal="pressed" from="MarginContainer/VBoxContainer/HBoxContainer2/OptionsButton" to="." method="_on_options_button_pressed"]
