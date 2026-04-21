@@ -107,6 +107,6 @@ texture = ExtResource("2_irb5q")
 stretch_mode = 5
 
 [connection signal="pressed" from="ExitButton" to="." method="_on_exit_button_pressed"]
-[connection signal="toggled" from="MarginContainer/HBoxContainer/VBoxContainer/FullScreenButtonContainer/FullScreenCheckBox" to="." method="_on_full_screen_check_box_toggled"]
 [connection signal="value_changed" from="MarginContainer/HBoxContainer/VBoxContainer/MusicButtonContainer/MusicHSlider" to="." method="_on_music_h_slider_value_changed"]
 [connection signal="value_changed" from="MarginContainer/HBoxContainer/VBoxContainer/SFXButtonContainer/SFXHSlider" to="." method="_on_sfx_h_slider_value_changed"]
+[connection signal="toggled" from="MarginContainer/HBoxContainer/VBoxContainer/FullScreenButtonContainer/FullScreenCheckBox" to="." method="_on_full_screen_check_box_toggled"]
